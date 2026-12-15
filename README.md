@@ -4,7 +4,7 @@
 
 A bot sends you a puzzle in a messaging-style thread. You have 60 seconds to answer, and every second left is a point. A fresh daily round gives everyone the same five puzzles, so scores are easy to compare in group chats.
 
-**Play it:** `[https://github.com/murphy6666/60-second-guess/]`
+**Play it:** `https://github.com/murphy6666/60-second-guess/`
 
 ## How to play
 
@@ -44,7 +44,7 @@ It's a single file with no dependencies.
 1. Create a public repository and upload `index.html`.
 2. Go to **Settings → Pages**.
 3. Choose the `main` branch and `/ (root)`, then save.
-4. Your game goes live at `[https://github.com/murphy6666/60-second-guess/]` within a few minutes.
+4. Your game goes live at `https://github.com/murphy6666/60-second-guess/` within a few minutes.
 
 ## Customize
 
