@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recall Gym</title>
+<meta name="claude:search" content="A memory training game with three short workouts: repeat a sequence of lighting tiles, remember and type a number forwards or backwards, and spot which picture vanished. Levels get harder, you have three lives, and it tracks your best level and daily streak. Similar to Simon, digit span and memory training apps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e6eef3;--ink:#12303f;--mute:#4f6975;--line:#b5c8d2;--acc:#1f7a8c;--accink:#fff;--ok:#1b7f4b;--bad:#b83a2e;--tile:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1b23;--ink:#e6f0f4;--mute:#9bb2bd;--line:#2a4350;--acc:#5fc4d0;--accink:#08222a;--ok:#5fd495;--bad:#ff8a7a;--tile:#16283240}}
+:root[data-theme="dark"]{--bg:#0e1b23;--ink:#e6f0f4;--mute:#9bb2bd;--line:#2a4350;--acc:#5fc4d0;--accink:#08222a;--ok:#5fd495;--bad:#ff8a7a}
+*{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100%}
+main{max-width:520px;margin:0 auto;padding:22px 18px 40px}
+h1,h2{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;margin:0;line-height:1.15}
+h1{font-size:34px}
+h2{font-size:26px;margin-bottom:6px}
+.sub{color:var(--mute);margin:6px 0 22px}
+ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li button.mode{all:unset;box-sizing:border-box;display:block;width:100%;padding:16px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+li button.mode:hover{background:rgba(127,127,127,.08)}
+li b{font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:22px;display:flex;justify-content:space-between}
+li span{color:var(--mute);font-size:15px}
+.note{color:var(--mute);font-size:14px;margin-top:26px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+button{font:inherit}
+.btn{background:var(--acc);color:var(--accink);border:0;border-radius:10px;padding:11px 20px;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+#lives{color:var(--bad);letter-spacing:.15em;font-size:20px}
+#msg{min-height:52px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tile{aspect-ratio:1;border:0;border-radius:18px;background:hsl(var(--h) 38% 50%);cursor:pointer;transition:filter .12s,transform .12s,box-shadow .12s}
+.tile.lit{filter:brightness(1.7) saturate(1.4);transform:scale(1.05);box-shadow:0 0 0 4px var(--ink)}
+.tile:disabled{cursor:default}
+.big{font:700 46px/1.2 "Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.18em;text-align:center;padding:36px 0;word-break:break-all}
+.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pic{aspect-ratio:1;display:grid;place-items:center;font-size:34px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--ink)}
+button.pic{cursor:pointer}
+.pic.q{font:700 30px Georgia,serif;border:2px dashed var(--acc);color:var(--acc)}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}
+input{font:inherit;font-size:26px;width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:transparent;color:var(--ink);letter-spacing:.2em;text-align:center}
+.row{display:flex;gap:10px;margin-top:14px}
+.ok{color:var(--ok)}.no{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.fx{display:none}}
+main{position:relative}
+.meter{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.meter i{display:block;height:100%;background:var(--acc);transition:width .6s}
+.dots{letter-spacing:.2em;color:var(--acc);font-size:20px}
+.fx{position:fixed;left:50%;top:40%;font-size:28px;pointer-events:none;animation:fly 1.2s ease-out forwards;z-index:9}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(360deg);opacity:0}}
+.score{font-weight:700;color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<button id="snd" class="btn ghost" style="position:absolute;top:18px;right:16px;padding:6px 10px" aria-label="Sound on">🔊</button>
+<section id="home">
+  <h1>Recall Gym</h1>
+  <p class="sub">Three short workouts for working memory. A few minutes a day is plenty. <span id="streak"></span></p>
+  <div id="rank"></div>
+  <ul id="modes"></ul>
+  <p class="note">Memory games are a fun way to practise focus, but they are not a medical treatment. If memory problems worry you, talk to a doctor.</p>
+</section>
+<section id="game" hidden>
+  <div class="bar"><button class="btn ghost" id="back">Home</button><b id="lvl"></b><span id="lives" role="img"></span></div>
+  <p id="msg" role="status" aria-live="polite"></p>
+  <div id="stage"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const MODES=[
+ {id:"echo",name:"Echo",desc:"Watch the tiles light up, then repeat the order."},
+ {id:"digits",name:"Digit span",desc:"Hold a number in mind and type it. Some rounds go backwards."},
+ {id:"missing",name:"What's missing?",desc:"Spot the picture that vanished, or the one that is new."},
+ {id:"words",name:"Word recall",desc:"Memorise a random list of words, then type them back."},
+ {id:"pairs",name:"Pairs",desc:"Flip cards to find every matching pair with few mistakes."}];
+const TIPS=["Group long numbers into chunks of three or four digits.","Picture a silly story that links the items together.","Short daily sessions beat one long session.","Sleep helps lock in new memories, so a late night can hurt recall.","Say the items out loud as you study them."];
+const PIC=["🍎","🍌","🍇","🍒","🍋","🥕","🌽","🍄","🍕","🍩","🚗","🚲","⚽","🎸","🔑","🎈","🌵","🐢","🐙","🦉","🍓","🥝","🧀","🔔"];
+let save={best:{},streak:0,last:"",xp:0,day:null};
+try{Object.assign(save,JSON.parse(localStorage.getItem("recall-gym")||"{}"))}catch(e){}
+const persist=()=>{try{localStorage.setItem("recall-gym",JSON.stringify(save))}catch(e){}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+let mode,level,lives,run=0,score=0,combo=0,session=0,AC,muted=false;
+const RANKS=[[0,"Novice"],[150,"Sharp"],[400,"Keen"],[800,"Brilliant"],[1500,"Mastermind"],[3000,"Legend"]];
+const rankOf=x=>{let i=0;RANKS.forEach((r,k)=>{if(x>=r[0])i=k});return i};
+const dayStr=()=>new Date().toDateString();
+const dayCount=()=>save.day&&save.day.d===dayStr()?save.day.n:0;
+const NOTES=[262,294,330,349,392,440,494,523,587];
+function tone(f,d,t,v){if(muted)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type=t||"sine";o.frequency.value=f;g.gain.setValueAtTime(v||.15,n);g.gain.exponentialRampToValueAtTime(.001,n+(d||.15));o.connect(g);g.connect(AC.destination);o.start();o.stop(n+(d||.15))}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const good=()=>[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.18),i*90));
+const bad=()=>{tone(150,.35,"sawtooth",.12);buzz(120)};
+function boom(){["✨","🎉","🧠","⭐","🔥"].forEach((e,k)=>{for(let i=0;i<3;i++){const s=document.createElement("span");s.className="fx";s.textContent=e;s.setAttribute("aria-hidden","true");s.style.setProperty("--x",(rnd(300)-150)+"px");s.style.setProperty("--y",(rnd(260)-200)+"px");document.body.appendChild(s);setTimeout(()=>s.remove(),1300)}})}
+
+function home(){
+  run++;$("game").hidden=true;$("home").hidden=false;
+  $("streak").textContent=save.streak>0?"🔥 "+save.streak+"-day streak.":"";
+  const ri=rankOf(save.xp),nx=RANKS[ri+1],g=Math.min(dayCount(),3);
+  $("rank").innerHTML=`<p><b>${RANKS[ri][1]}</b> &middot; ${save.xp} XP</p><div class="meter" role="img" aria-label="Progress to next rank"><i style="width:${nx?Math.round((save.xp-RANKS[ri][0])/(nx[0]-RANKS[ri][0])*100):100}%"></i></div><p class="sub">${nx?(nx[0]-save.xp)+" XP to "+nx[1]+". ":""}Today's goal: <span class="dots">${"●".repeat(g)+"○".repeat(3-g)}</span> ${g>=3?"Done!":g+" of 3 rounds"}</p>`;
+  $("modes").innerHTML=MODES.map(m=>`<li><button class="mode" data-m="${m.id}"><b>${m.name}<small>${save.best[m.id]?"Best: level "+save.best[m.id]:""}</small></b><span>${m.desc}</span></button></li>`).join("");
+  document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>begin(b.dataset.m));
+}
+function begin(m){mode=m;level=1;lives=3;score=0;combo=0;$("home").hidden=true;$("game").hidden=false;round()}
+function hud(){$("lvl").textContent="Level "+level+" · "+score+" pts";$("lives").textContent="♥".repeat(lives)+"♡".repeat(3-lives);$("lives").setAttribute("aria-label",lives+" lives left")}
+const msg=(t,c)=>{$("msg").className=c||"";$("msg").textContent=t};
+function round(){hud();const id=++run;({echo,digits,missing,words,pairs})[mode](id)}
+
+async function result(id,ok,detail){
+  if(id!==run)return;
+  if(ok){combo++;const pts=level*10+combo*5;score+=pts;good();buzz(30);msg("Correct! +"+pts+(combo>1?" (combo x"+combo+")":"")+". On to level "+(level+1)+".","ok");level++;hud();await sleep(1000);if(id===run)round();return}
+  combo=0;bad();lives--;hud();
+  if(lives<=0){return over(detail)}
+  msg((detail||"Not quite.")+" You have "+lives+" "+(lives===1?"life":"lives")+" left.","no");
+  await sleep(1700);if(id===run)round();
+}
+function over(detail){
+  const cleared=level-1,prevBest=save.best[mode]||0,rk0=rankOf(save.xp),newBest=cleared>prevBest;
+  if(newBest)save.best[mode]=cleared;
+  save.xp+=score;session++;
+  const dn=save.day&&save.day.d===dayStr()?save.day.n:0;save.day={d:dayStr(),n:dn+1};
+  let bonus=0;if(save.day.n===3){bonus=50;save.xp+=bonus}
+  const rk1=rankOf(save.xp);
+  const today=new Date().toDateString(),yest=new Date(Date.now()-864e5).toDateString();
+  if(save.last!==today){save.streak=save.last===yest?save.streak+1:1;save.last=today}
+  persist();
+  msg("");
+  $("stage").innerHTML=`<h2>${newBest&&cleared>0?"New personal best!":"Round over"}</h2><p>${detail?detail+" ":""}You cleared <b>${cleared}</b> ${cleared===1?"level":"levels"} and scored <b>${score}</b>.${newBest?"":" Clear level "+(prevBest+1)+" next time to set a new best."}</p><p class="score">+${score+bonus} XP${bonus?" (includes 50 for your daily goal!)":""}${rk1>rk0?" Rank up: "+RANKS[rk1][1]+"!":""}</p><p>Day streak: ${save.streak}.${session>=5?" That is a solid session. A short break helps memory too.":""}</p><p class="sub">Tip: ${TIPS[rnd(TIPS.length)]}</p><div class="row"><button class="btn" id="again">Play again</button><button class="btn ghost" id="home2">Home</button></div>`;
+  $("again").onclick=()=>begin(mode);$("home2").onclick=home;$("again").focus();
+  if((newBest&&cleared>0)||rk1>rk0||bonus){boom();good()}
+}
+
+async function echo(id){
+  const n=level+2,seq=Array.from({length:n},()=>rnd(9)),rev=level%4===0,want=rev?seq.slice().reverse():seq;
+  $("stage").innerHTML='<div class="grid">'+Array.from({length:9},(_,i)=>`<button class="tile" style="--h:${i*40}" aria-label="Tile ${i+1}" disabled></button>`).join("")+"</div>";
+  const T=[...document.querySelectorAll(".tile")];
+  msg(rev?"Watch closely. You will tap in reverse order.":"Watch closely…");await sleep(800);
+  for(const s of seq){if(id!==run)return;T[s].classList.add("lit");tone(NOTES[s],.28);await sleep(Math.max(320,640-level*15));T[s].classList.remove("lit");await sleep(220)}
+  if(id!==run)return;
+  msg("Your turn. Tap "+n+" tiles in "+(rev?"reverse order, last one first.":"the same order."));
+  let pos=0;T.forEach(t=>t.disabled=false);
+  T.forEach((t,i)=>t.onclick=async()=>{
+    if(id!==run)return;
+    t.classList.add("lit");tone(NOTES[i],.2);buzz(15);setTimeout(()=>t.classList.remove("lit"),180);
+    if(want[pos]!==i){T.forEach(x=>x.disabled=true);return result(id,false,"That was the wrong tile.")}
+    if(++pos===n){T.forEach(x=>x.disabled=true);result(id,true)}
+  });
+}
+
+async function digits(id){
+  const n=level+3,d=Array.from({length:n},()=>rnd(10)).join(""),kind=level<2?"fwd":["fwd","back","sort","plus"][rnd(4)],T={fwd:["Type the number","Remember the number."],back:["Type it backwards","Remember the number. You will type it backwards."],sort:["Type the digits from smallest to largest","Remember the digits. You will sort them from smallest to largest."],plus:["Type it with 1 added to every digit (9 becomes 0)","Remember the number. You will add 1 to every digit."]},fix={fwd:s=>s,back:s=>s.split("").reverse().join(""),sort:s=>s.split("").sort().join(""),plus:s=>s.split("").map(c=>(+c+1)%10).join("")};
+  msg(T[kind][1]);
+  $("stage").innerHTML=`<div class="big" aria-label="${d.split("").join(" ")}">${d}</div>`;
+  await sleep(n*650+1000);if(id!==run)return;
+  $("stage").innerHTML=`<label for="a" class="sub">${T[kind][0]}</label><input id="a" inputmode="numeric" autocomplete="off" aria-label="Your answer"><div class="row"><button class="btn" id="go">Check</button></div>`;
+  msg(n+" digits.");
+  const a=$("a");a.focus();
+  const check=()=>{if(!a.value.trim())return;const want=fix[kind](d);a.disabled=true;$("go").disabled=true;result(id,a.value.trim()===want,"The answer was "+want+".")};
+  $("go").onclick=check;a.onkeydown=e=>{if(e.key==="Enter")check()};
+}
+
+async function missing(id){
+  const n=Math.min(5+Math.ceil(level/2),12),items=shuffle(PIC).slice(0,n),gone=rnd(n);
+  const grid=(hide)=>'<div class="pics">'+items.map((p,i)=>hide&&i===gone?'<div class="pic q" aria-label="empty slot">?</div>':`<div class="pic">${p}</div>`).join("")+"</div>";
+  msg("Study the pictures and where they sit.");
+  $("stage").innerHTML=grid(false);
+  await sleep(Math.max(2500,n*800-level*80));if(id!==run)return;
+  if(Math.random()<.4){const fresh=shuffle(PIC.filter(p=>!items.includes(p)))[0],shown=items.slice();shown[gone]=fresh;msg("One picture is new. Tap it.");$("stage").innerHTML='<div class="pics">'+shown.map((p,i)=>`<button class="pic" data-i="${i}">${p}</button>`).join("")+"</div>";document.querySelectorAll(".pics button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".pics button").forEach(x=>x.disabled=true);result(id,+b.dataset.i===gone,"The new one was "+fresh+".")});return}
+  const wrong=shuffle(PIC.filter(p=>!items.includes(p))).slice(0,3),opts=shuffle([items[gone],...wrong]);
+  msg("One picture vanished. Which one was it?");
+  $("stage").innerHTML=grid(true)+'<div class="opts">'+opts.map(p=>`<button class="pic" data-p="${p}">${p}</button>`).join("")+"</div>";
+  document.querySelectorAll(".opts button").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".opts button").forEach(x=>x.disabled=true);
+    result(id,b.dataset.p===items[gone],"It was "+items[gone]+".");
+  });
+}
+const WORDS=["table","river","candle","garden","pillow","mirror","ladder","bridge","pepper","violin","anchor","basket","window","cheese","engine","jacket","lantern","pocket","ribbon","rocket","spoon","tunnel","umbrella","button","carpet","feather","hammer","island","kettle","magnet","orange","planet","saddle","thunder","wallet","yellow","zipper","castle","dragon","forest"];
+async function words(id){
+  const n=Math.min(level+2,10),w=shuffle(WORDS).slice(0,n),ord=level>2&&rnd(2)===0;
+  msg(ord?"Remember the words and their order.":"Remember the words. Any order will do.");
+  $("stage").innerHTML='<div class="big" style="font-size:30px;letter-spacing:.04em">'+w.map(x=>"<div>"+x+"</div>").join("")+"</div>";
+  await sleep(n*1200+1500);if(id!==run)return;
+  $("stage").innerHTML=`<label for="a" class="sub">Type the ${n} words, separated by spaces</label><input id="a" autocomplete="off" autocapitalize="none" style="letter-spacing:0;font-size:20px"><div class="row"><button class="btn" id="go">Check</button></div>`;
+  msg(n+" words"+(ord?", in order.":"."));
+  const a=$("a");a.focus();
+  const check=()=>{const t=a.value.toLowerCase().split(/[\s,]+/).filter(Boolean);if(!t.length)return;a.disabled=true;$("go").disabled=true;result(id,ord?t.join(" ")===w.join(" "):w.every(x=>t.includes(x)),"The words were: "+w.join(", ")+".")};
+  $("go").onclick=check;a.onkeydown=e=>{if(e.key==="Enter")check()};
+}
+async function pairs(id){
+  const k=Math.min(3+Math.floor(level/2),8),set=shuffle(PIC).slice(0,k),deck=shuffle([...set,...set]);
+  let open=[],found=0,miss=Math.max(3,k-Math.floor(level/3)),lock=false;
+  msg("Flip two cards to find a match. Mistakes allowed: "+miss+".");
+  $("stage").innerHTML='<div class="pics">'+deck.map((p,i)=>`<button class="pic" data-i="${i}" aria-label="Hidden card">?</button>`).join("")+"</div>";
+  const B=[...document.querySelectorAll(".pics button")];
+  B.forEach(b=>b.onclick=async()=>{
+    if(lock||id!==run||b.dataset.done||open.includes(b))return;
+    b.textContent=deck[b.dataset.i];tone(400+rnd(200),.1);open.push(b);
+    if(open.length<2)return;
+    lock=true;const [x,y]=open;open=[];
+    if(deck[x.dataset.i]===deck[y.dataset.i]){x.dataset.done=y.dataset.done=1;x.style.borderColor=y.style.borderColor="var(--ok)";found++;good();lock=false;if(found===k)result(id,true);return}
+    miss--;msg("No match. Mistakes left: "+Math.max(miss,0)+".","no");await sleep(800);
+    if(id!==run)return;
+    if(miss<0){B.forEach(z=>z.disabled=true);return result(id,false,"You ran out of mistakes.")}
+    x.textContent=y.textContent="?";lock=false;
+  });
+}
+$("snd").onclick=()=>{muted=!muted;$("snd").textContent=muted?"🔇":"🔊";$("snd").setAttribute("aria-label",muted?"Sound off":"Sound on")};
+$("back").onclick=home;
+home();
+</script>
+</body>
+</html>
