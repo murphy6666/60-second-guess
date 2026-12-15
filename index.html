@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>60-Second Guess</title>
+<meta name="claude:search" content="A playable chat-style word game prototype. A bot sends scrambled words and riddles, and you type the answer before a 60-second timer runs out; faster answers score more. It looks like a messaging app thread and resembles Wordle-style daily puzzle games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#d9e4df;--bar:#0b5f4d;--bot:#ffffff;--me:#c6efb0;--ink:#14201c;--mute:#5c6d67;--accent:#e0561b;--ok:#1b8a4b;--bad:#c0392b;--field:#ffffff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1a16;--bar:#0a3d32;--bot:#1c2b26;--me:#235c3f;--ink:#e8f1ed;--mute:#93a59e;--accent:#ff8a4c;--field:#1c2b26}}
+:root[data-theme="dark"]{--bg:#0e1a16;--bar:#0a3d32;--bot:#1c2b26;--me:#235c3f;--ink:#e8f1ed;--mute:#93a59e;--accent:#ff8a4c;--field:#1c2b26}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;justify-content:center}
+#app{width:100%;max-width:480px;height:100%;height:100dvh;display:flex;flex-direction:column}
+header{background:var(--bar);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.av{width:38px;height:38px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font-size:20px}
+header b{display:block;font-size:17px}
+header small{opacity:.8}
+.stats{margin-left:auto;text-align:right;font-weight:700}
+.stats small{display:block;font-weight:400}
+#bar{height:6px;background:rgba(0,0,0,.15)}
+#fill{height:100%;width:100%;background:var(--ok);transform-origin:left;transition:background .3s}
+#chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:82%;padding:8px 12px;border-radius:14px;background:var(--bot);word-wrap:break-word;animation:pop .18s ease-out}
+.m.me{align-self:flex-end;background:var(--me);border-bottom-right-radius:4px}
+.m.bot{align-self:flex-start;border-bottom-left-radius:4px}
+.m.big{font-size:22px;font-weight:700;letter-spacing:.14em}
+.m .t{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.m{animation:none}#fill{transition:none}}
+.row{display:flex;gap:8px;padding:8px 10px;background:var(--bg)}
+input{flex:1;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--mute);border-radius:22px;padding:11px 16px;min-width:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:700;border:0;border-radius:22px;padding:0 18px;background:var(--bar);color:#fff;cursor:pointer}
+button.alt{background:var(--accent);color:#1a0d05}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="av" aria-hidden="true">⏱️</div>
+    <div><b>Guess Bot</b><small id="sub">online</small></div>
+    <button id="shr" class="alt" style="padding:6px 12px;margin-left:auto" aria-label="Share this game">Share</button>
+    <div class="stats" style="margin-left:10px"><span id="score">0 pts</span><small id="best">best 0</small></div>
+  </header>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="chat" aria-live="polite"></div>
+  <div class="row">
+    <input id="ans" placeholder="Type your answer" autocomplete="off" autocapitalize="none" enterkeyhint="send" aria-label="Your answer">
+    <button id="hint" type="button" class="alt" aria-label="Get a hint, costs 5 seconds">Hint</button>
+    <button id="send">Send</button>
+  </div>
+</div>
+<script>
+const PUZZLES=[
+ {t:"Unscramble: <b>PLEAP</b>",a:"apple"},
+ {t:"I have keys but open no locks. I have space but no room. What am I?",a:"keyboard"},
+ {t:"Unscramble: <b>RAGEND</b> (you grow plants here)",a:"garden"},
+ {t:"The more you take, the more you leave behind. What are they?",a:"footsteps|footprints"},
+ {t:"Unscramble: <b>TELUPMOC</b>",a:"computer"},
+ {t:"What has hands but can't clap?",a:"clock"},
+ {t:"Unscramble: <b>NOOMLE</b> (sour fruit)",a:"lemon"},
+ {t:"What gets wetter the more it dries?",a:"towel"},
+ {t:"Unscramble: <b>HGINTLIN</b> (flash in a storm)",a:"lightning"},
+ {t:"What can you catch but not throw?",a:"cold"},
+ {t:"Unscramble: <b>RAETBLFUYT</b>",a:"butterfly"},
+ {t:"I'm full of holes but still hold water. What am I?",a:"sponge"},
+ {t:"Emoji movie: 🦁👑",a:"lion king|the lion king"},
+ {t:"Emoji food: 🍅🧀🍞",a:"pizza"},
+ {t:"What comes next? 2, 4, 8, 16, ...",a:"32"},
+ {t:"What comes next? 1, 1, 2, 3, 5, 8, ...",a:"13"},
+ {t:"Emoji word: 🌧️🎀",a:"rainbow"},
+ {t:"What has a neck but no head?",a:"bottle"}
+];
+function seeded(a){const d=new Date();let s=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();const r=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};a=a.slice();for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const LIMIT=60,ROUND=5;
+const $=id=>document.getElementById(id);
+const chat=$("chat"),ans=$("ans"),send=$("send"),fill=$("fill");
+let order,idx,score,streak,left,timer,active,round,best=0,results,isDaily,hinted;
+const dayKey=(()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()})();
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/^(a|an|the) /,"").trim();
+function dailyDone(){try{return JSON.parse(localStorage.getItem("sg-daily")||"null")}catch(e){return null}}
+try{best=+localStorage.getItem("sg-best")||0}catch(e){}
+$("best").textContent="best "+best;
+
+function say(html,cls){
+  const d=document.createElement("div");d.className="m "+(cls||"bot");d.innerHTML=html;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function rng(seed){let s=seed|0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const WORDS="planet,guitar,pencil,rocket,bridge,castle,dragon,forest,island,jungle,kitten,ladder,magnet,orange,pirate,rabbit,saddle,tunnel,violin,window,yellow,zipper,anchor,basket,candle,donkey,engine,flower,garlic,hammer,insect,jacket,kettle,mirror,napkin,pillow,ribbon,spider,turtle,umbrella,village,walnut,pepper,blanket,compass,diamond,elephant,giraffe,harbor,journey,kitchen,lantern,monster,network,octopus,pumpkin,rainbow,shadow,thunder,volcano,whisper,balloon,chicken,dolphin,feather,glacier,library,mountain,painter,sunrise,bicycle,cheese,pyramid,festival,popcorn,penguin,teacher,holiday".split(",");
+function makeOne(r){
+  const ri=(a,b)=>a+Math.floor(r()*(b-a+1)),k=ri(0,4),w=WORDS[ri(0,WORDS.length-1)];
+  if(k===0){let s=w;for(let n=0;n<6&&s===w;n++){const a=w.split("");for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}s=a.join("")}return{t:"Unscramble: <b>"+s.toUpperCase()+"</b>",a:w}}
+  if(k===1){const a=ri(1,20),d=ri(2,9),q=[0,1,2,3,4].map(i=>a+d*i);return{t:"What comes next? "+q.join(", ")+", ...",a:String(a+d*5)}}
+  if(k===2){const a=ri(1,4),m=ri(2,3),q=[0,1,2,3,4].map(i=>a*Math.pow(m,i));return{t:"What comes next? "+q.join(", ")+", ...",a:String(a*Math.pow(m,5))}}
+  if(k===3){if(ri(0,1)){const a=ri(6,19),b=ri(3,9);return{t:"Quick math: "+a+" × "+b+" = ?",a:String(a*b)}}const a=ri(30,90),b=ri(10,60),c=ri(5,29);return{t:"Quick math: "+a+" + "+b+" − "+c+" = ?",a:String(a+b-c)}}
+  return{t:"Type it backwards: <b>"+w.toUpperCase()+"</b>",a:w.split("").reverse().join("")};
+}
+function buildRound(daily){
+  const d=new Date(),r=daily?rng(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()):Math.random,out=[],used={};
+  while(out.length<ROUND){
+    let p;
+    if(r()<0.3){const i=Math.floor(r()*PUZZLES.length);if(used[i])continue;used[i]=1;p=PUZZLES[i]}
+    else p=makeOne(r);
+    if(!out.some(o=>o.t===p.t))out.push(p);
+  }
+  return out;
+}
+function start(daily){
+  const done=dailyDone();
+  if(daily===true&&done&&done.k===dayKey){say("You already played today's daily: "+done.s+" pts "+done.r+". Come back tomorrow for a new one. Practice rounds never run out.");daily=false}
+  isDaily=daily===true;
+  order=buildRound(isDaily);idx=0;score=0;streak=0;results=[];
+  $("score").textContent="0 pts";
+  say((daily===true?"Today's daily round, same puzzles for everyone. ":"")+"Round of "+ROUND+". You get 60 seconds per puzzle, and every second left is a point. A wrong guess costs 5 seconds.");
+  setTimeout(next,700);
+}
+function next(){
+  if(idx>=order.length)return finish();
+  round=order[idx];left=LIMIT;active=true;hinted=false;
+  say("<span class='t'>Puzzle "+(idx+1)+" of "+ROUND+"</span>"+round.t);
+  ans.disabled=false;send.disabled=false;ans.focus();
+  clearInterval(timer);
+  const t0=Date.now();
+  timer=setInterval(()=>{
+    left=Math.max(0,LIMIT-(Date.now()-t0)/1000-penalty);
+    paint();
+    if(left<=0)timeout();
+  },100);penalty=0;
+}
+let penalty=0;
+function paint(){
+  fill.style.width=(left/LIMIT*100)+"%";
+  fill.style.background=left>30?"var(--ok)":left>12?"var(--accent)":"var(--bad)";
+  $("sub").textContent=active?Math.ceil(left)+"s left":"online";
+}
+function stop(){active=false;clearInterval(timer);paint();}
+function timeout(){
+  stop();streak=0;results.push("🟥");
+  say("Time's up. The answer was <b>"+round.a.split("|")[0]+"</b>.");
+  idx++;setTimeout(next,1200);
+}
+function submit(){
+  if(!active){return}
+  const v=ans.value.trim().toLowerCase();if(!v)return;
+  ans.value="";say(v.replace(/</g,"&lt;"),"me");
+  if(round.a.split("|").some(x=>norm(x)===norm(v))){
+    const pts=Math.ceil(left)+(streak*5);
+    stop();streak++;score+=pts;results.push("🟩");
+    $("score").textContent=score+" pts";
+    say("Correct! +"+pts+(streak>1?" (streak x"+streak+" bonus)":""));
+    idx++;setTimeout(next,1000);
+  }else{
+    penalty+=5;streak=0;
+    say("Nope. -5 seconds.");
+  }
+}
+function finish(){
+  ans.disabled=true;send.disabled=true;active=false;$("sub").textContent="online";
+  const isBest=score>best;
+  if(isBest){best=score;try{localStorage.setItem("sg-best",best)}catch(e){}$("best").textContent="best "+best}
+  if(isDaily){try{localStorage.setItem("sg-daily",JSON.stringify({k:dayKey,s:score,r:results.join("")}))}catch(e){}}
+  const share="60-Second Guess "+(isDaily?"Daily "+dayKey+" ":"")+results.join("")+" "+score+" pts\nCan you beat me? Play 60-Second Guess: "+location.href.split("#")[0];
+  say("Round over: <b>"+score+" pts</b>"+(isBest?" — new best!":"")+"<br>"+results.join(""));
+  const d=say("<button class='alt' style='padding:8px 14px;margin-right:6px'>Challenge a friend</button><button style='padding:8px 14px'>Play again</button>");
+  const [b1,b2]=d.querySelectorAll("button");
+  b1.onclick=async()=>{
+    try{await navigator.clipboard.writeText(share);b1.textContent="Copied. Paste it in a chat."}
+    catch(e){b1.textContent="Copy this: "+share.replace(/\n/g," ")}
+  };
+  b2.onclick=()=>{ans.disabled=false;send.disabled=false;start()};
+}
+$("shr").onclick=async()=>{
+  const url=location.href.split("#")[0],text="Play 60-Second Guess with me. New puzzles every day!";
+  const b=$("shr");
+  try{if(navigator.share){await navigator.share({title:"60-Second Guess",text,url});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(text+" "+url);b.textContent="Link copied"}
+  catch(e){b.textContent="Copy the page link"}
+  setTimeout(()=>b.textContent="Share",2500);
+};
+$("hint").onclick=()=>{
+  if(!active||hinted)return;hinted=true;penalty+=5;
+  const a=round.a.split("|")[0];
+  say("Hint: starts with <b>"+a[0].toUpperCase()+"</b>, "+a.replace(/ /g,"").length+" characters. -5 seconds.");
+  ans.focus();
+};
+send.onclick=submit;
+ans.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}});
+say("Hi! I send a puzzle, you answer fast. Faster means more points, and streaks add bonus points.");
+setTimeout(()=>start(true),900);
+</script>
+</body>
+</html>
